@@ -3,7 +3,8 @@ import { validarObjeto, validarData, ErroValidacao } from '../validacoes/tarefas
 import { ErroAplicacao } from '../erros/aplicacao.js';
 import { criarRepositorioTarefas } from '../repositorios/tarefas.js';
 
-export async function alterarSelecao(banco, usuarioId, entrada) {
+// Na Rotina de hoje, a seleção também aceita pendências de dias anteriores.
+export async function alterarSelecao(banco, usuarioId, entrada, hoje = null) {
   validarObjeto(entrada, ['data', 'acao', 'tarefas']);
   const data = validarData(entrada.data);
   const regras = { concluir: ['pendente','concluida'], pular: ['pendente','pulada'], restaurar: ['pulada','pendente'], desfazer: ['concluida','pendente'], excluir: null };
@@ -21,7 +22,8 @@ export async function alterarSelecao(banco, usuarioId, entrada) {
     const ordenadas = [...itens].sort((a,b) => a.id-b.id);
     for (const item of ordenadas) {
       const atual = await repo.buscar(usuarioId, item.id, true);
-      if (!atual || atual.data_prevista !== data || atual.situacao !== item.situacao) throw new ErroAplicacao(409, 'A lista mudou. Recarregue e selecione novamente.');
+      const anterior = data === hoje && atual?.situacao === 'pendente' && atual.data_prevista < data;
+      if (!atual || (atual.data_prevista !== data && !anterior) || atual.situacao !== item.situacao) throw new ErroAplicacao(409, 'A lista mudou. Recarregue e selecione novamente.');
       if (atual.financeiro_id && entrada.acao !== 'excluir') throw new ErroAplicacao(409, 'Contas a pagar precisam de confirmação individual no Financeiro. Remova os lembretes financeiros da seleção.');
       if (regras[entrada.acao] && atual.situacao !== regras[entrada.acao][0]) throw new ErroAplicacao(409, 'Selecione tarefas com a mesma situação para esta ação.');
     }

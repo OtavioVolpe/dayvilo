@@ -42,3 +42,30 @@ test('seleção: ações por situação, dia, isolamento, conflito e rollback',a
   assert.ok(await repo.buscar(u.insertId,c.id));
  }finally{if(servidor){servidor.closeAllConnections();await new Promise(r=>servidor.close(r));}await banco.rollback();banco.release();await pool.end();}
 });
+
+test('seleção: hoje inclui pendências anteriores, sem abrir outros dias',async()=>{
+ const pool=criarPoolBanco(),banco=await pool.getConnection();
+ try{
+  await banco.beginTransaction();
+  const [u]=await banco.execute('INSERT INTO usuarios(nome) VALUES (?)',['Anteriores']);
+  const repo=criarRepositorioTarefas(banco),hoje='2026-11-29',ontem='2026-11-28',amanha='2026-11-30';
+  const criar=(nome,dia)=>repo.criar(u.insertId,{titulo:nome,data_prevista:dia,observacao:null,horario:null,prioridade:false});
+  const doDia=await criar('Hoje',hoje),antiga=await criar('Antiga','2026-11-20'),deOntem=await criar('Ontem',ontem),futura=await criar('Futura',amanha);
+  const lote=(acao,itens,data=hoje,diaAtual=hoje)=>alterarSelecao(banco,u.insertId,{data,acao,tarefas:itens.map(([t,situacao='pendente'])=>({id:t.id,situacao}))},diaAtual);
+  await assert.rejects(lote('concluir',[[doDia],[futura]]),{status:409});
+  await assert.rejects(lote('concluir',[[antiga]],ontem),{status:409});
+  await assert.rejects(lote('concluir',[[antiga]],hoje,ontem),{status:409});
+  assert.equal((await lote('concluir',[[doDia],[antiga],[deOntem]])).quantidade,3);
+  assert.equal((await repo.buscar(u.insertId,antiga.id)).situacao,'concluida');
+  assert.equal((await repo.buscar(u.insertId,antiga.id)).data_prevista,'2026-11-20');
+  await assert.rejects(lote('desfazer',[[antiga,'concluida']]),{status:409});
+  assert.equal((await lote('desfazer',[[doDia,'concluida']])).quantidade,1);
+  await repo.definirSituacao(u.insertId,deOntem.id,'pendente');
+  assert.equal((await lote('pular',[[deOntem]])).quantidade,1);
+  assert.equal((await repo.buscar(u.insertId,deOntem.id)).situacao,'pulada');
+  await repo.definirSituacao(u.insertId,antiga.id,'pendente');
+  assert.equal((await lote('excluir',[[antiga]])).quantidade,1);
+  assert.equal(await repo.buscar(u.insertId,antiga.id),null);
+  assert.ok(await repo.buscar(u.insertId,futura.id));
+ }finally{await banco.rollback();banco.release();await pool.end();}
+});

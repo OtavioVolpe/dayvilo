@@ -11,7 +11,7 @@ export function criarControladorTarefas(banco) {
     },
     async selecao(requisicao, resposta) {
       if (!requisicao.is('application/json')) return resposta.status(415).json({ erro: 'Use conteúdo JSON.' });
-      resposta.json(await alterarSelecao(banco, requisicao.usuario.id, requisicao.body));
+      resposta.json(await alterarSelecao(banco, requisicao.usuario.id, requisicao.body, obterDataHoje(requisicao.usuario.fuso_horario)));
     },
     perfil(requisicao, resposta) {
       resposta.json({ nome: requisicao.usuario.nome, fuso_horario: requisicao.usuario.fuso_horario, data_hoje: obterDataHoje(requisicao.usuario.fuso_horario) });

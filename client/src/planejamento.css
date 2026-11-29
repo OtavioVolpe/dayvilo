@@ -119,7 +119,8 @@
   .planejamento .tarefa>.acoes-tarefa,.planejamento .dia-semana .tarefa>.acoes-tarefa{flex-direction:column;gap:0}
   .planejamento .tarefa-titulo{font-size:.9rem}.planejamento .detalhes{font-size:.75rem;margin-top:8px;gap:8px}
   .planejamento .barra-selecao .acoes-selecao{flex-basis:100%;justify-content:flex-end}
-  .planejamento .barra-selecao .selecionar-todas{margin-left:auto}
+  .planejamento .barra-selecao .selecionar-todas,.planejamento .barra-selecao .selecionar-grupo{margin-left:auto}
+  .planejamento .barra-selecao .selecionar-grupo+.selecionar-todas{margin-left:0}
   .planejamento .dia-semana{padding:12px}.planejamento .dia-semana h3{font-size:.9rem}
   .campos-opcionais>label{min-width:0;flex:1 1 125px}.campos-opcionais input{width:100%}.campos-opcionais .campo-prioridade input{width:20px}
 }
